@@ -1,0 +1,73 @@
+services:
+  # Database Service
+  db:
+    image: mariadb:11
+    container_name: wp_mariadb
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: mySecretRoot
+      MYSQL_DATABASE: mainwp
+      MYSQL_USER: mainwp
+      MYSQL_PASSWORD: myMainPW
+    volumes:
+      - ./mariadb:/var/lib/mysql
+    networks:
+      - wp_network
+
+  # Redis Cache Service
+  redis:
+    image: redis:alpine
+    container_name: wp_redis
+    restart: always
+    networks:
+      - wp_network
+
+  # PHP-FPM Service (PHP 8.5)
+  wordpress:
+    image: wordpress:php8.5-fpm-alpine
+    container_name: wp_php
+    restart: always
+    depends_on:
+      - db
+      - redis
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: mainwp
+      WORDPRESS_DB_PASSWORD: myMainPW
+      WORDPRESS_DB_NAME: mainwp
+    volumes:
+      - ./html:/var/www/html
+      - ./php/custom.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+    networks:
+      - wp_network
+
+  # Nginx Web Server Service
+  nginx:
+    image: nginx:alpine
+    container_name: wp_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - wordpress
+    volumes:
+      - ./html:/var/www/html
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/wp.conf:/etc/nginx/wp.conf:ro
+      - ./letsencrypt:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    networks:
+      - wp_network
+
+  # Let's Encrypt Certificate Service
+  certbot:
+    image: certbot/certbot
+    container_name: certbot
+    volumes:
+      - ./letsencrypt:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+
+networks:
+  wp_network:
+    driver: bridge
