@@ -1,3 +1,5 @@
+#!/bin/bash
+
 sudo groupadd -g 82 www-alpine
 sudo useradd -u 82 -g 82 www-alpine
 
